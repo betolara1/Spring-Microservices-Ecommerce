@@ -1,267 +1,221 @@
 <div align="center">
 
-# 🛒 E-commerce Microserviços
+# 🛒 Spring Microservices E-commerce
 
-### Ecossistema Escalável com Spring Boot, RabbitMQ e Arquitetura de Microserviços
+**E-commerce em microsserviços com Spring Boot, em que pedido, pagamento e estoque conversam por eventos no RabbitMQ (saga coreografada).**
 
-[![Java](https://img.shields.io/badge/Java-17-ED8B00?style=for-the-badge&logo=openjdk&logoColor=white)](https://www.oracle.com/java/)
-[![Spring Boot](https://img.shields.io/badge/Spring_Boot-3.5.8-6DB33F?style=for-the-badge&logo=springboot&logoColor=white)](https://spring.io/projects/spring-boot)
-[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Ready-316192?style=for-the-badge&logo=postgresql&logoColor=white)](https://www.postgresql.org/)
-[![Docker](https://img.shields.io/badge/Docker-Ready-2496ED?style=for-the-badge&logo=docker&logoColor=white)](https://www.docker.com/)
-[![RabbitMQ](https://img.shields.io/badge/RabbitMQ-Messaging-FF6600?style=for-the-badge&logo=rabbitmq&logoColor=white)](https://www.rabbitmq.com/)
-[![JWT](https://img.shields.io/badge/JWT-Auth-000000?style=for-the-badge&logo=jsonwebtokens&logoColor=white)](https://jwt.io/)
-[![Swagger](https://img.shields.io/badge/Swagger-OpenAPI_3-85EA2D?style=for-the-badge&logo=swagger&logoColor=black)](https://swagger.io/)
-
-> ✅ **Status:** 100% Concluído — Ecossistema totalmente operacional via mensageria RabbitMQ.
+![Java](https://img.shields.io/badge/Java_17-ED8B00?style=flat-square&logo=openjdk&logoColor=white)
+![Spring Boot](https://img.shields.io/badge/Spring_Boot_3.5-6DB33F?style=flat-square&logo=springboot&logoColor=white)
+![Spring Cloud](https://img.shields.io/badge/Spring_Cloud-Gateway_·_Eureka_·_OpenFeign-6DB33F?style=flat-square&logo=spring&logoColor=white)
+![RabbitMQ](https://img.shields.io/badge/RabbitMQ-FF6600?style=flat-square&logo=rabbitmq&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?style=flat-square&logo=postgresql&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-2496ED?style=flat-square&logo=docker&logoColor=white)
+![Prometheus](https://img.shields.io/badge/Prometheus_+_Grafana-E6522C?style=flat-square&logo=prometheus&logoColor=white)
 
 </div>
 
 ---
 
-## 📌 Sobre o Projeto
+## 📌 Sobre o projeto
 
-Este projeto implementa um sistema de e-commerce robusto baseado em **microserviços independentes**, que se comunicam de forma assíncrona através de um Message Broker (**RabbitMQ/AMQP**). O objetivo principal é fornecer uma plataforma escalável, onde cada domínio (Usuários, Produtos, Inventário, Pedidos e Pagamentos) possui seu próprio ciclo de vida e banco de dados.
+Uma loja virtual dividida em **5 serviços de negócio independentes** (usuários, produtos, estoque, pedidos e pagamentos), cada um com seu próprio banco PostgreSQL, atrás de um **API Gateway** com JWT e **circuit breaker**.
 
-Construído com foco em **arquitetura moderna**, o projeto incorpora:
-
-- ✅ **Comunicação Assíncrona** orientada a eventos com RabbitMQ.
-- ✅ **API Gateway** centralizado para roteamento e segurança.
-- ✅ **Service Discovery** com Netflix Eureka (implantação interna).
-- ✅ **Segurança Distribuída** via JWT e Spring Security.
-- ✅ **Isolamento de Dados** com um banco de dados PostgreSQL por serviço.
-- ✅ **Containerização Completa** para orquestração simplificada.
+O ponto central é o fluxo de compra: quando um pedido é criado, nenhum serviço chama o outro diretamente. **Pedido, pagamento e estoque reagem a eventos** publicados no RabbitMQ, e o pedido muda de status conforme as respostas chegam. Assim, um serviço fora do ar não derruba o fluxo inteiro.
 
 ---
 
-## 🏛️ Arquitetura
+## 📸 Demonstração
 
-### Visão Geral do Ecossistema
+| Swagger do Order Service | Filas no RabbitMQ | Login com JWT |
+|---|---|---|
+| ![Order](assets/photos/Order.png) | ![RabbitMQ](assets/photos/rabbitmq-dashboard.png) | ![JWT](assets/photos/insomnia-postman-auth.png) |
+
+<details>
+<summary>Ver o Swagger dos outros serviços</summary>
+
+| User | Product | Inventory | Payments |
+|---|---|---|---|
+| ![User](assets/photos/user.png) | ![Product](assets/photos/Product.png) | ![Inventory](assets/photos/Inventory.png) | ![Payments](assets/photos/Payments.png) |
+
+</details>
+
+---
+
+## ✨ Funcionalidades
+
+- **Cadastro e login** com senha criptografada e emissão de **token JWT**.
+- **Catálogo de produtos** com filtros por nome, categoria e status; ao criar um produto, o **estoque é criado automaticamente** por evento.
+- **Pedidos** com consulta por cliente, data e status.
+- **Pagamento assíncrono**: aprovado, recusado, em processamento, cancelado ou estornado.
+- **Reserva de estoque** depois do pagamento aprovado, com tratamento de falta de estoque.
+- **Gateway único** (porta 8080) com validação do JWT e *fallback* quando um serviço cai.
+- **Métricas** de cada serviço no Prometheus, com painéis no Grafana.
+
+---
+
+## 🏗️ Arquitetura
 
 ```mermaid
-graph TD
-    Client[Cliente/Frontend]
-    
-    subgraph "API / Entrypoints"
-        Gateway["API Gateway / Ingress<br/>Porta: 8080"]
-    end
-
-    subgraph "Microserviços"
-        US["User Service<br/>Porta: 8085"]
-        PS["Product Service<br/>Porta: 8083"]
-        IS["Inventory Service<br/>Porta: 8081"]
-        OS["Order Service<br/>Porta: 8082"]
-        PayS["Payments Service<br/>Porta: 8084"]
-    end
-
-    subgraph "Mensageria"
-        RabbitMQ[("(RabbitMQ<br/>Message Broker)")]
-    end
-
-    subgraph "Bancos de Dados PostgreSQL"
-        DB_User[("(user_db)")]
-        DB_Prod[("(product_db)")]
-        DB_Inv[("(inventory_db)")]
-        DB_Ord[("(order_db)")]
-        DB_Pay[("(payments_db)")]
-    end
-
-    Client -->|HTTP/REST| Gateway
-    Gateway --> US
-    Gateway --> PS
-    Gateway --> IS
-    Gateway --> OS
-    Gateway --> PayS
-
-    US --> DB_User
-    PS --> DB_Prod
-    IS --> DB_Inv
-    OS --> DB_Ord
-    PayS --> DB_Pay
-    
-    %% Comunicação Assíncrona (RabbitMQ)
-    OS ==>|"Criação de Pedido"| RabbitMQ
-    RabbitMQ ==>|Consome| IS
-    IS ==>|Reserva Estoque| RabbitMQ
-    RabbitMQ ==>|Consome| OS
-    OS ==>|Solicita Pagamento| RabbitMQ
-    RabbitMQ ==>|Consome| PayS
-    PayS ==>|Status Pagamento| RabbitMQ
-    RabbitMQ ==>|Consome| OS
+graph LR
+    C[Cliente] -->|HTTP + JWT| G[API Gateway :8080<br/>JWT · Circuit Breaker]
+    G -.->|descoberta| E[Eureka :8761]
+    G --> U[User]
+    G --> P[Product]
+    G --> I[Inventory]
+    G --> O[Order]
+    G --> PAY[Payments]
+    U --- DU[(user_db)]
+    P --- DP[(product_db)]
+    I --- DI[(inventory_db)]
+    O --- DO[(order_db)]
+    PAY --- DPAY[(payments_db)]
+    P & I & O & PAY <-->|eventos| R{{RabbitMQ<br/>ecommerce.exchange}}
 ```
 
-### Estrutura de Pastas
+### Fluxo de uma compra (saga coreografada)
 
+```mermaid
+sequenceDiagram
+    participant O as Order
+    participant R as RabbitMQ
+    participant PAY as Payments
+    participant I as Inventory
+    O->>R: payment.created
+    R->>PAY: processa o pagamento
+    PAY->>R: payment.processing
+    alt aprovado
+        PAY->>R: payment.ok
+        R->>O: pedido APPROVED
+        O->>R: inventory.created
+        R->>I: reserva o estoque
+        I->>R: inventory.reserved / inventory.outOfStock
+        R->>O: atualiza o status do pedido
+    else recusado
+        PAY->>R: payment.error / payment.cancel
+        R->>O: pedido cancelado
+    end
 ```
-📦 meu-ecommerce-microservicos
- ├── 🔐 user/             # Autenticação e Gestão de Usuários (8085)
- ├── 📦 product/          # Catálogo e Categorias (8083)
- ├── 🏭 inventory/        # Controle de Estoque e SKU (8081)
- ├── 📝 order/            # Orquestração de Pedidos e Status (8082)
- ├── 💳 payments/         # Processamento Financeiro (8084)
- ├── 🌉 gateway/          # API Gateway (8080)
- └── 🐳 docker-compose.overview.yml
-```
+
+### Decisões técnicas
+
+| Decisão | Por quê |
+|---|---|
+| **Um banco por serviço** (*database per service*) | Cada domínio evolui e escala sozinho, sem tabelas compartilhadas |
+| **Saga coreografada com RabbitMQ** | Compra consistente entre serviços sem transação distribuída e sem acoplamento direto |
+| **Gateway com Resilience4j** | Se um serviço cai, o gateway responde por um *fallback* em vez de travar o cliente |
+| **JWT validado no gateway** e nos serviços (OAuth2 Resource Server) | Segurança na borda e em cada serviço |
+| **Flyway** em todos os serviços | Banco versionado e reproduzível |
+| **Eureka + OpenFeign** | Serviços se encontram pelo nome, sem IP fixo |
+| **Prometheus + Grafana** | Observabilidade de cada serviço (Micrometer / Actuator) |
 
 ---
 
-## 🚀 Endpoints Principais (Via Gateway :8080)
+## 🛠️ Tecnologias
 
-### 🔐 User Service
-| Método | Endpoint | Descrição | Auth |
-|--------|----------|-----------|------|
-| `POST` | `/auth/register` | Cadastro de novo usuário | ❌ |
-| `POST` | `/auth/login` | Login e geração de JWT | ❌ |
-| `GET` | `/users/listAll` | Listagem paginada | ✅ |
-
-### 📦 Product Service
-| Método | Endpoint | Descrição | Auth |
-|--------|----------|-----------|------|
-| `GET` | `/products/listAll` | Catálogo completo | ❌ |
-| `POST` | `/products` | Cadastro de produto | ✅ |
-| `PUT` | `/products/id/{id}` | Atualização técnica | ✅ |
-
-### 🏭 Inventory Service
-| Método | Endpoint | Descrição | Auth |
-|--------|----------|-----------|------|
-| `GET` | `/inventory/listAll` | Visualizar estoque | ✅ |
-| `PUT` | `/inventory/id/{id}` | Ajustar quantidades | ✅ |
-
-### 📝 Order Service
-| Método | Endpoint | Descrição | Auth |
-|--------|----------|-----------|------|
-| `POST` | `/orders` | Iniciar fluxo de compra | ✅ |
-| `GET` | `/orders/id/{id}` | Consultar status | ✅ |
+| Camada | Tecnologia |
+|---|---|
+| Linguagem | Java 17 |
+| Framework | Spring Boot 3.5 · Spring Web · Spring Data JPA · Bean Validation |
+| Microsserviços | Spring Cloud Gateway · Netflix Eureka · OpenFeign · Resilience4j |
+| Mensageria | RabbitMQ (Spring AMQP) |
+| Segurança | Spring Security · JWT (jjwt) · OAuth2 Resource Server |
+| Banco | PostgreSQL · Flyway · H2 (testes) |
+| Documentação | SpringDoc OpenAPI (Swagger UI) |
+| Observabilidade | Actuator · Micrometer · Prometheus · Grafana |
+| Infra | Docker · Docker Compose |
+| Testes | JUnit 5 · Mockito · MockMvc |
 
 ---
 
-## 🔐 Segurança e Fluxo
+## 🚀 Como executar
 
-A segurança é centralizada no **API Gateway**, que utiliza **JWT (JSON Web Token)** para validar as requisições antes de encaminhá-las aos serviços internos.
+**Pré-requisitos:** Docker e Docker Compose (para rodar sem Docker: Java 17 e Maven).
 
-1. **Autenticação:** O `User Service` valida as credenciais e emite o token.
-2. **Autorização:** O Gateway verifica a validade do token e as permissões (Roles).
-3. **Comunicação Interna:** Os serviços utilizam mensageria para operações críticas, garantindo integridade sem expor endpoints de processamento sensíveis.
+```bash
+git clone https://github.com/betolara1/Spring-Microservices-Ecommerce.git
+cd Spring-Microservices-Ecommerce
+cp .env.example .env            # ajuste as senhas se quiser
+
+# 1. Mensageria
+docker compose -f docker-compose.overview.yml up -d
+
+# 2. Service Discovery e Gateway
+docker compose -f Eureka/docker-compose.yml up -d
+docker compose -f Gateway/docker-compose.yml up -d
+
+# 3. Serviços de negócio (cada um sobe com o seu PostgreSQL)
+for s in User Product Inventory Order Payments; do docker compose -f $s/docker-compose.yml up -d; done
+```
+
+| Serviço | Endereço |
+|---|---|
+| API Gateway | http://localhost:8080 |
+| Eureka | http://localhost:8761 |
+| RabbitMQ (painel) | http://localhost:15672 |
+| Swagger de cada serviço | `http://localhost:<porta>/swagger-ui.html` |
+
+---
+
+## 📡 API (via Gateway :8080)
+
+| Serviço | Rotas principais |
+|---|---|
+| **Auth** | `POST /auth/register` · `POST /auth/login` |
+| **Users** | `GET /users/getAll` · `PUT /users/{id}` · `DELETE /users/{id}` |
+| **Products** | `POST /products` · `GET /products/getAll` · `GET /products/name={nome}` · `GET /products/category={id}` · `GET /products/active={bool}` |
+| **Inventory** | `GET /inventory/getAll` · `GET /inventory/sku={sku}` · `PUT /inventory/{id}` |
+| **Orders** | `POST /orders` · `GET /orders/id={id}` · `GET /orders/customerId={id}` · `GET /orders/status={status}` |
+| **Payments** | `GET /payments/orderId={id}` · `GET /payments/status={status}` · `GET /payments/transactionId={id}` |
+
+A lista completa está em [All-Routes.md](All-Routes.md).
+
+```bash
+# login e uso do token
+TOKEN=$(curl -s -X POST localhost:8080/auth/login -H "Content-Type: application/json" \
+  -d '{"username":"admin","password":"123456"}' | jq -r .token)
+curl localhost:8080/orders/status=APPROVED -H "Authorization: Bearer $TOKEN"
+```
 
 ---
 
 ## 🧪 Testes
 
-O projeto utiliza uma suíte de testes focada em estabilidade:
-
-| Camada | Ferramenta | Objetivo |
-|--------|------------|----------|
-| **Unitários** | JUnit 5 + Mockito | Validação de regras de negócio em Services |
-| **Integração** | MockMvc | Teste de contratos de API e roteamento |
-| **Infra** | Actuator | Health checks e monitoramento de dependências |
+11 classes de teste com **JUnit 5, Mockito e MockMvc**, cobrindo services e controllers de todos os serviços e o filtro JWT do gateway.
 
 ```bash
-# Executar testes em um módulo específico
-mvn test -pl <nome-do-modulo>
+cd Order/order && ./mvnw test
 ```
 
 ---
 
-## 🐳 Rodando com Docker (Completo)
+## 📂 Estrutura
 
-A orquestração utiliza o Docker Compose para subir todo o ecossistema (Bancos + Broker + Apps).
-
-**1. Iniciar a infraestrutura e serviços:**
-```bash
-docker-compose -f docker-compose.overview.yml up -d
+```
+Spring-Microservices-Ecommerce/
+├── Gateway/      # API Gateway: rotas, filtro JWT, circuit breaker e fallback
+├── Eureka/       # Service Discovery
+├── User/         # cadastro, login e emissão do JWT
+├── Product/      # catálogo; publica product.created
+├── Inventory/    # estoque; reserva itens a partir dos eventos
+├── Order/        # pedidos; orquestra o status pela saga
+├── Payments/     # pagamentos; publica payment.ok / error / cancel
+└── docker-compose.overview.yml   # RabbitMQ
 ```
 
-**2. Verificar o status dos containers:**
-```bash
-docker ps
-```
-
-**Mapeamento de Portas:**
-- **Gateway:** `8080` (Porta de entrada única)
-- **RabbitMQ Management:** `15672` (guest/guest)
-- **PostgreSQL:** `5432`
+Cada serviço segue as camadas `controller → service → repository`, com DTOs de entrada e saída, tratamento global de exceções e migrações Flyway em `resources/db/migration`.
 
 ---
 
-## 💻 Rodando Localmente (Desenvolvimento)
+## 🗺️ Próximos passos
 
-**Pré-requisitos:** Java 17+, Maven 3.8+, Docker.
-
-```bash
-# Clone e entre na pasta
-git clone https://github.com/betolara1/meu-ecommerce-microservicos.git
-cd meu-ecommerce-microservicos
-
-# Inicie apenas os bancos e o broker
-docker-compose -f docker-compose.overview.yml up -d db-user db-product db-inventory db-order db-payment rabbitmq
-
-# Execute o serviço desejado (ex: Product)
-cd product
-./mvnw spring-boot:run
-```
-
----
-
-## 🛠️ Stack Tecnológica
-
-| Tecnologia | Versão | Finalidade |
-|-----------|--------|------------|
-| Java | 17 | Linguagem base |
-| Spring Boot | 3.5.8 | Framework principal |
-| RabbitMQ | 3.12+ | Mensageria e AMQP |
-| Spring Cloud Gateway | — | Gateway e Roteamento |
-| PostgreSQL | 15/Latest | Persistência de dados |
-| Hibernate/JPA | — | ORM |
-| Spring Security + JWT | — | Segurança distribuída |
-| Netflix Eureka | — | Service Discovery |
-| Docker + Compose | — | Orquestração |
-
----
-
-## 📸 Screenshots e Documentação Visual
-
-### 📑 Documentação da API (Swagger UI)
-
-<div align="center">
-  <h4>User Service</h4>
-  <img src="assets/photos/user.png" width="100%">
-  <br/><br/>
-  <h4>Product Service</h4>
-  <img src="assets/photos/Product.png" width="100%">
-  <br/><br/>
-  <h4>Inventory Service</h4>
-  <img src="assets/photos/Inventory.png" width="100%">
-  <br/><br/>
-  <h4>Order Service</h4>
-  <img src="assets/photos/Order.png" width="100%">
-  <br/><br/>
-  <h4>Payments Service</h4>
-  <img src="assets/photos/Payments.png" width="100%">
-</div>
-
----
-
-### 🛠️ Ferramentas e Integração
-
-<div align="center">
-  <h4>Painel de Controle RabbitMQ</h4>
-  <img src="assets/photos/rabbitmq-dashboard.png" width="100%">
-  <br/><br/>
-  <h4>Testes de Autenticação (JWT)</h4>
-  <img src="assets/photos/insomnia-postman-auth.png" width="100%">
-</div>
+- [ ] Um único `docker-compose` para subir tudo com um comando
+- [ ] Testes de integração com Testcontainers (PostgreSQL e RabbitMQ)
+- [ ] Pipeline de CI no GitHub Actions
+- [ ] *Dead letter queue* e reprocessamento de eventos com falha
 
 ---
 
 ## 👨‍💻 Autor
 
-Desenvolvido por **Roberto Lara** — Backend Developer specializing in Microservices.
-
-[![GitHub](https://img.shields.io/badge/GitHub-betolara1-181717?style=for-the-badge&logo=github)](https://github.com/betolara1)
-
----
-
-<div align="center">
-
-**E-commerce Microserviços** — Arquitetura de ponta para aplicações escaláveis.
-
-</div>
+**Roberto Kantovitz Lara**, desenvolvedor Java Full Stack
+[LinkedIn](https://www.linkedin.com/in/robertokantovitzlara) · [GitHub](https://github.com/betolara1)
