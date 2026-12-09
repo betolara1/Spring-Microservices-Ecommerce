@@ -206,15 +206,6 @@ Cada serviço segue as camadas `controller → service → repository`, com DTOs
 
 ---
 
-## 🗺️ Próximos passos
-
-- [ ] Um único `docker-compose` para subir tudo com um comando
-- [ ] Testes de integração com Testcontainers (PostgreSQL e RabbitMQ)
-- [ ] Pipeline de CI no GitHub Actions
-- [ ] *Dead letter queue* e reprocessamento de eventos com falha
-
----
-
 ## 👨‍💻 Autor
 
 **Roberto Kantovitz Lara**, desenvolvedor Java Full Stack
